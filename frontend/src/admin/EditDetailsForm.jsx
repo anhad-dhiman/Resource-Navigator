@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { api } from '../api/client.js';
 import { ErrorMessage } from '../components/Status.jsx';
 
 const inputClass =
@@ -20,11 +19,24 @@ const FIELDS = [
   { name: 'language_support', label: 'Languages', max: 500, wide: true },
 ];
 
+const EDIT_WARNING =
+  'Saving changes puts this listing back to Pending review. It will be hidden from the public until someone verifies it again.';
+
 /**
- * Administrator-only form to fix a listing's details. Sends only the fields that changed.
- * @param {{resource: object, serviceTypes: string[], onSaved: (result: object) => void, onCancel: () => void}} props
+ * Administrator-only form for a listing's details, used both to edit one and to add one
+ * (an empty `resource`). Sends only the fields that differ from `resource`.
+ * @param {{resource: object, serviceTypes: string[], save: (fields: object) => Promise<object>,
+ *   onSaved: (result: object) => void, onCancel: () => void, submitLabel?: string, warning?: string}} props
  */
-export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCancel }) {
+export default function EditDetailsForm({
+  resource,
+  serviceTypes,
+  save,
+  onSaved,
+  onCancel,
+  submitLabel = 'Save changes',
+  warning = EDIT_WARNING,
+}) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(FIELDS.map((f) => [f.name, resource[f.name] ?? ''])),
   );
@@ -38,6 +50,9 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
     ]),
   );
   const changedCount = Object.keys(changes).length;
+  // An empty `resource` means a new listing: count what has been filled in, not changed.
+  const isNew = resource.resource_id === undefined;
+  const verb = isNew ? 'filled in' : 'changed';
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -47,13 +62,13 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
       return;
     }
     if (!changedCount) {
-      setError({ message: 'Nothing has changed yet.' });
+      setError({ message: isNew ? 'Fill in the listing details first.' : 'Nothing has changed yet.' });
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      onSaved(await api.admin.updateResource(resource.resource_id, changes));
+      onSaved(await save(changes));
     } catch (err) {
       setError(err);
       setSaving(false);
@@ -82,8 +97,8 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
       control = (
         <select {...common} className={`${inputClass} min-h-11`}>
           {options.map((t) => (
-            <option key={t} value={t}>
-              {t}
+            <option key={t} value={t} disabled={t === ''}>
+              {t || 'Choose a category'}
             </option>
           ))}
         </select>
@@ -107,13 +122,12 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-6">
+    <form onSubmit={onSubmit} noValidate className={isNew ? undefined : 'mt-6'}>
       <div className="grid gap-5 sm:grid-cols-2">{FIELDS.map(field)}</div>
 
       <p className="mt-6 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <TriangleAlert className="size-5 shrink-0" aria-hidden="true" />
-        Saving changes puts this listing back to Pending review. It will be hidden from the public until
-        someone verifies it again.
+        {warning}
       </p>
 
       {error && (
@@ -128,7 +142,7 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
           disabled={saving}
           className="inline-flex min-h-11 items-center rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
         >
-          {saving ? 'Saving…' : 'Save changes'}
+          {saving ? 'Saving…' : submitLabel}
         </button>
         <button
           type="button"
@@ -139,7 +153,7 @@ export default function EditDetailsForm({ resource, serviceTypes, onSaved, onCan
           Cancel
         </button>
         <span className="text-sm text-slate-500" aria-live="polite">
-          {changedCount === 1 ? '1 field changed' : `${changedCount} fields changed`}
+          {changedCount === 1 ? `1 field ${verb}` : `${changedCount} fields ${verb}`}
         </span>
       </div>
     </form>

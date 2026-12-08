@@ -126,6 +126,16 @@ export const api = {
     getResource: (id) =>
       request('GET', `/api/admin/resources/${encodeURIComponent(id)}`, undefined, { retry: true }),
 
+    /** GET /api/admin/service-types → {service_types}: the categories a listing can have. */
+    serviceTypes: () => request('GET', '/api/admin/service-types', undefined, { retry: true }),
+
+    /**
+     * POST /api/admin/resources → {resource, review}. Administrators only; the new listing
+     * starts Pending. Never retried: it creates a record.
+     * @param {Record<string, string|null>} fields
+     */
+    createResource: (fields) => request('POST', '/api/admin/resources', fields),
+
     /**
      * PATCH /api/admin/resources/:id → {resource, changed, review}. Administrators only.
      * Send only the fields that changed; any real change puts the listing back to Pending.

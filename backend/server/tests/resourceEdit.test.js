@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseResourceEdit } from '../src/services/resourceEdit.js';
+import { parseNewResource, parseResourceEdit } from '../src/services/resourceEdit.js';
 
 function message(body) {
   try {
@@ -53,5 +53,27 @@ describe('parseResourceEdit', () => {
     [{ description: 'bell\u0007' }, /aren't allowed/],
   ])('rejects %j', (body, expected) => {
     expect(message(body)).toMatch(expected);
+  });
+});
+
+describe('parseNewResource', () => {
+  const NEW = { service_name: 'Food Bank', service_type: 'Food', city: 'Surrey' };
+
+  it('accepts a listing with name, category and city', () => {
+    expect(parseNewResource({ ...NEW, contact_phone: '604-555-0100', description: '' })).toEqual({
+      ...NEW,
+      contact_phone: '604-555-0100',
+      description: null,
+    });
+  });
+
+  it.each(['service_name', 'service_type', 'city'])('requires %s', (field) => {
+    const { [field]: _left, ...body } = NEW;
+    expect(() => parseNewResource(body)).toThrow(/required/);
+  });
+
+  it('applies the same rules as an edit', () => {
+    expect(() => parseNewResource({ ...NEW, official_url: 'not a url' })).toThrow(/web address/);
+    expect(() => parseNewResource({ ...NEW, resource_id: 1 })).toThrow(/can't be edited/);
   });
 });

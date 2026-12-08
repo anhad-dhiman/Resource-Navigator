@@ -53,7 +53,7 @@ cd backend/server
 npm install
 cp .env.example .env          # set DATABASE_URL (and DATABASE_SSL=true for Supabase)
 npm run db:migrate            # tables, enums, indexes and the public_resources view
-npm run db:seed               # load the verified records
+npm run db:seed               # load the verified records (refused once staff have used the admin portal)
 npm run dev                   # http://localhost:3000
 ```
  

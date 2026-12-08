@@ -8,7 +8,7 @@ import { createResourceRepository } from '../src/db/resourceRepository.js';
 import { createAdminRepository } from '../src/db/adminRepository.js';
 import { createReviewRepository } from '../src/db/reviewRepository.js';
 import { parseDecision } from '../src/services/reviewDecision.js';
-import { parseResourceEdit } from '../src/services/resourceEdit.js';
+import { parseNewResource, parseResourceEdit } from '../src/services/resourceEdit.js';
 import { CHECKLIST_IDS } from '../src/services/reviewChecklist.js';
 import { createAuthService, hashPassword } from '../src/services/authService.js';
 
@@ -283,6 +283,48 @@ describe.skipIf(!url)('database integration', () => {
     expect(
       await reviews.updateDetails({ resourceId: 2_000_000_000, editorId, fields: { city: 'Surrey' } }),
     ).toBeNull();
+  });
+
+  it('adds a listing as Pending, hidden until it is verified', async () => {
+    const reviews = createReviewRepository(pool);
+    const { rows: admin } = await pool.query(
+      `INSERT INTO admin_users (username, password_hash, role)
+       VALUES ('adder', 'x', 'administrator') RETURNING user_id`,
+    );
+    const { resource, review } = await reviews.createResource({
+      creatorId: admin[0].user_id,
+      fields: parseNewResource({
+        service_name: 'Test Community Pantry',
+        service_type: 'Food',
+        city: 'Surrey',
+        description: 'Weekly groceries',
+      }),
+    });
+    expect(resource).toMatchObject({
+      service_name: 'Test Community Pantry',
+      city: 'Surrey',
+      contact_phone: null,
+    });
+    expect(review).toMatchObject({
+      resource_id: resource.resource_id,
+      verification_status: 'Pending',
+      reviewed_by: 'adder',
+    });
+    expect(await repo.findById(resource.resource_id)).toBeNull();
+    const queue = await reviews.listByStatus({ statuses: ['Pending'], limit: 200 });
+    expect(queue.map((r) => r.resource_id)).toContain(resource.resource_id);
+  });
+
+  it('refuses to re-seed over staff work unless forced', async () => {
+    // Earlier tests recorded staff reviews, so a plain seed must refuse and change nothing.
+    const before = await pool.query('SELECT count(*)::int AS n FROM verified_resources');
+    await expect(seed(pool)).rejects.toThrow(/Not seeding/);
+    const after = await pool.query('SELECT count(*)::int AS n FROM verified_resources');
+    expect(after.rows[0].n).toBe(before.rows[0].n);
+
+    const n = await seed(pool, undefined, { force: true });
+    const reset = await pool.query('SELECT count(*)::int AS n FROM verified_resources');
+    expect(reset.rows[0].n).toBe(n);
   });
 
   it('migrations are idempotent', async () => {

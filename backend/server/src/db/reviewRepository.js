@@ -214,5 +214,45 @@ export function createReviewRepository(pool) {
         client.release();
       }
     },
+
+    /**
+     * Adds a new listing and its first review, Pending, by the staff member who added it,
+     * in one transaction. It stays hidden from the public until someone verifies it.
+     * @param {{creatorId: number, fields: Record<string, string|null>}} input
+     * @returns {Promise<{resource: object, review: object}>}
+     */
+    async createResource({ creatorId, fields }) {
+      const columns = EDITABLE_COLUMNS.filter((column) => column in fields);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(
+          `INSERT INTO verified_resources (${columns.join(', ')})
+           VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})
+           RETURNING ${RESOURCE_COLUMNS}`,
+          columns.map((column) => fields[column]),
+        );
+        const resource = rows[0];
+        const { rows: review } = await client.query(
+          `WITH inserted AS (
+             INSERT INTO resource_reviews
+               (resource_id, reviewed_by, reviewed_at, verification_status, verification_evidence)
+             VALUES ($1, $2, now(), 'Pending', 'New listing added by staff. Needs verification.')
+             RETURNING *
+           )
+           SELECT ${REVIEW_COLUMNS}
+             FROM inserted rr
+             LEFT JOIN admin_users u ON u.user_id = rr.reviewed_by`,
+          [resource.resource_id, creatorId],
+        );
+        await client.query('COMMIT');
+        return { resource, review: review[0] };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
   };
 }

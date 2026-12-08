@@ -434,3 +434,30 @@ Response `200`:
 
 `review` is `null` and `changed` is empty when nothing changed. `GET /api/admin/resources/:id`
 also returns `service_types`, the categories the edit form offers.
+
+### POST /api/admin/resources
+
+**Administrators only** (`403 FORBIDDEN` for moderators). Adds a listing. Same fields and
+rules as `PATCH /api/admin/resources/:id`, and `service_name`, `service_type` and `city` are
+required.
+
+```json
+{
+  "service_name": "Surrey Community Pantry",
+  "service_type": "Food",
+  "city": "Surrey",
+  "contact_phone": "604-555-0100"
+}
+```
+
+The listing and its first review (**Pending**, by the signed-in account, evidence "New listing
+added by staff. Needs verification.") are saved in one transaction, so it is hidden from the
+public until a reviewer verifies it.
+
+Response `201`: `{ "resource": { ...all columns }, "review": { ...the Pending review } }`.
+`400 INVALID_RESOURCE`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`.
+
+### GET /api/admin/service-types
+
+Any signed-in account. The categories a listing can have, for the add and edit forms:
+`{ "service_types": ["Housing", "Food", "Legal Aid", "Health", "Senior Support"] }`.

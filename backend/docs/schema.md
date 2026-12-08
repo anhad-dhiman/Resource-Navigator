@@ -31,6 +31,12 @@ index over service type, name, description and eligibility.
 `{ "resource": {...}, "review": {...} }` pairs. `npm run db:seed` replaces all
 resources and reviews with this file in one transaction.
 
+**Seeding is refused once staff have used the admin portal.** If any review has a
+reviewer (a decision, an edit or a listing added in the portal), `npm run db:seed` stops
+without changing anything, because replacing would erase that work. To reset a local
+database on purpose: `npm run db:seed -- --force`. Never force it on the shared Supabase
+database; new listings there are added through the admin portal (**Add listing**).
+
 It was generated from the research spreadsheet with
 `server/scripts/convert_spreadsheet.py`, which:
 

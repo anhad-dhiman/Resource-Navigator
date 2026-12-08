@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CircleCheck, ClipboardCheck } from 'lucide-react';
+import { CalendarClock, CircleCheck, ClipboardCheck, Plus } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useApi } from '../lib/useApi.js';
 import { ErrorMessage } from '../components/Status.jsx';
@@ -97,8 +97,21 @@ export default function AdminDashboard() {
           {notice}
         </p>
       )}
-      <h1 className="text-3xl font-bold text-slate-900">Welcome, {user.username}</h1>
-      <p className="mt-2 mb-8 text-slate-600">Review and manage community resource listings.</p>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Welcome, {user.username}</h1>
+          <p className="mt-2 text-slate-600">Review and manage community resource listings.</p>
+        </div>
+        {user.role === 'administrator' && (
+          <Link
+            to="/admin/resources/new"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add listing
+          </Link>
+        )}
+      </div>
 
       <StatCards />
 

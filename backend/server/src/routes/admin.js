@@ -7,7 +7,7 @@ import { SESSION_TTL_SECONDS } from '../services/authService.js';
 import { REVIEW_STATUSES } from '../db/reviewRepository.js';
 import { CHECKLIST_ITEMS } from '../services/reviewChecklist.js';
 import { parseDecision } from '../services/reviewDecision.js';
-import { parseResourceEdit, SERVICE_TYPES } from '../services/resourceEdit.js';
+import { parseNewResource, parseResourceEdit, SERVICE_TYPES } from '../services/resourceEdit.js';
 
 const MAX_USERNAME_LENGTH = 64;
 const MAX_PASSWORD_LENGTH = 200;
@@ -150,6 +150,18 @@ export function adminRouter({ authService, secureCookies, reviewRepository }) {
       });
       if (!review) throw new HttpError(404, 'NOT_FOUND', 'This resource was not found.');
       res.status(201).json({ review });
+    });
+
+    // The categories a listing can have, for the add and edit forms.
+    router.get('/service-types', signedIn, (_req, res) => {
+      res.json({ service_types: SERVICE_TYPES });
+    });
+
+    // Administrators add a listing. It starts Pending, hidden from the public until verified.
+    router.post('/resources', requireAdmin({ authService, roles: ['administrator'] }), async (req, res) => {
+      const fields = parseNewResource(req.body);
+      const result = await reviewRepository.createResource({ creatorId: req.admin.user_id, fields });
+      res.status(201).json(result);
     });
 
     // Task E: administrators fix a listing's details. Any real change puts it back to

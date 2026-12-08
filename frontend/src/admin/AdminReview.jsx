@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CircleCheck, Flag, History, Pencil, XCircle } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useApi } from '../lib/useApi.js';
@@ -62,6 +62,7 @@ function ListingDetails({ resource: r, serviceTypes, canEdit, onEdited }) {
         <EditDetailsForm
           resource={r}
           serviceTypes={serviceTypes}
+          save={(fields) => api.admin.updateResource(r.resource_id, fields)}
           onCancel={() => setEditing(false)}
           onSaved={onEdited}
         />
@@ -312,7 +313,9 @@ export default function AdminReview() {
   const { user } = useAdminSession();
   // Bumped after an edit, to load the listing and its history again.
   const [version, setVersion] = useState(0);
-  const [notice, setNotice] = useState(null);
+  const location = useLocation();
+  // A notice can arrive from the page that sent us here (e.g. "Listing added").
+  const [notice, setNotice] = useState(location.state?.notice ?? null);
   const result = useApi(`admin-resource:${id}:${version}`, () => api.admin.getResource(id));
 
   const back = (

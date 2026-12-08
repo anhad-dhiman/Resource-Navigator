@@ -74,3 +74,17 @@ export function parseResourceEdit(body) {
   }
   return edit;
 }
+
+/**
+ * Checks a new listing from the admin page: the same rules as an edit, and every
+ * required field (name, category, city) must be present.
+ * @param {unknown} body
+ * @returns {Record<string, string|null>}
+ */
+export function parseNewResource(body) {
+  const fields = parseResourceEdit(body);
+  for (const [field, rule] of Object.entries(EDITABLE_FIELDS)) {
+    if (rule.required && !fields[field]) throw invalid(`${rule.label} is required.`);
+  }
+  return fields;
+}

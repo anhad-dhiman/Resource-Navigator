@@ -193,6 +193,10 @@ describe('review dashboard', () => {
             }
           : null,
       ),
+      createResource: vi.fn(async ({ fields }) => ({
+        resource: { resource_id: 100, ...fields },
+        review: { review_id: 60, verification_status: 'Pending' },
+      })),
       recordDecision: vi.fn(async (d) =>
         d.resourceId === 7 ? { review_id: 50, resource_id: 7, verification_status: d.status } : null,
       ),
@@ -397,6 +401,41 @@ describe('review dashboard', () => {
     it('lists the categories on the review endpoint', async () => {
       const res = await (await signedInAgent()).get('/api/admin/resources/7');
       expect(res.body.service_types).toContain('Senior Support');
+    });
+  });
+
+  describe('POST /api/admin/resources', () => {
+    const NEW = { service_name: 'Surrey Food Bank', service_type: 'Food', city: 'Surrey' };
+
+    it('lets an administrator add a listing, which starts Pending', async () => {
+      const res = await (await signedInAgent('alice')).post('/api/admin/resources').send(NEW);
+      expect(res.status).toBe(201);
+      expect(res.body.review.verification_status).toBe('Pending');
+      expect(reviewRepository.createResource).toHaveBeenCalledWith({ creatorId: 1, fields: NEW });
+    });
+
+    it('does not let moderators add listings', async () => {
+      const res = await (await signedInAgent('mo')).post('/api/admin/resources').send(NEW);
+      expect(res.status).toBe(403);
+      expect(reviewRepository.createResource).not.toHaveBeenCalled();
+    });
+
+    it('requires a session', async () => {
+      const res = await request(reviewApp).post('/api/admin/resources').send(NEW);
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 400 when a required field is missing, without saving', async () => {
+      const res = await (await signedInAgent()).post('/api/admin/resources').send({ service_name: 'X' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_RESOURCE');
+      expect(reviewRepository.createResource).not.toHaveBeenCalled();
+    });
+
+    it('lists the categories for the form', async () => {
+      const res = await (await signedInAgent('mo')).get('/api/admin/service-types');
+      expect(res.status).toBe(200);
+      expect(res.body.service_types).toEqual(['Housing', 'Food', 'Legal Aid', 'Health', 'Senior Support']);
     });
   });
 });

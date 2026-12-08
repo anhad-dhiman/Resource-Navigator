@@ -163,3 +163,9 @@ Relevant files:
   `src/db/adminRepository.js`, `scripts/createAdmin.js`, `tests/admin.test.js`
 - Frontend: `src/admin/` (`AdminLogin.jsx`, `AdminDashboard.jsx`, `AdminLayout.jsx`,
   `RequireAdmin.jsx`) and `src/api/client.js` (`api.admin`)
+
+### F. Add a listing (administrator only) — done
+
+`POST /api/admin/resources` and an **Add listing** button on the dashboard. A new listing starts
+Pending and is published only after a reviewer verifies it. `npm run db:seed` now refuses to run
+once staff have recorded work in the portal (override with `-- --force` on a local database only).

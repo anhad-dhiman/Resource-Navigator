@@ -57,12 +57,14 @@ const DETAIL = {
 
 let saved;
 let edits;
+let created;
 let role;
 let signedIn;
 beforeEach(() => {
   signedIn = false;
   saved = [];
   edits = [];
+  created = [];
   role = 'administrator';
   vi.stubGlobal(
     'fetch',
@@ -96,6 +98,18 @@ beforeEach(() => {
             resource: { ...DETAIL.resource, ...fields },
             changed: Object.keys(fields),
             review: { review_id: 10, verification_status: 'Pending' },
+          },
+        };
+      },
+      'GET /api/admin/service-types': { body: { service_types: ['Housing', 'Food'] } },
+      'POST /api/admin/resources': ({ body }) => {
+        const fields = JSON.parse(body);
+        created.push(fields);
+        return {
+          status: 201,
+          body: {
+            resource: { resource_id: 7, ...fields },
+            review: { review_id: 11, verification_status: 'Pending' },
           },
         };
       },
@@ -157,7 +171,7 @@ describe('admin', () => {
     signedIn = true;
     renderAt('/admin');
     const pending = (await screen.findByText('Pending review')).closest('li');
-    expect(within(pending).getByText('1')).toBeInTheDocument();
+    expect(await within(pending).findByText('1')).toBeInTheDocument();
     expect(screen.getByText('96')).toBeInTheDocument();
     expect(screen.getByText('25 due for review')).toBeInTheDocument();
 
@@ -319,5 +333,43 @@ describe('admin', () => {
     renderAt('/admin/resources/7');
     expect(await screen.findByRole('heading', { name: 'Listing details' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
+  });
+
+  it('lets an administrator add a listing, which opens on its review page as Pending', async () => {
+    signedIn = true;
+    const user = userEvent.setup();
+    renderAt('/admin');
+    await user.click(await screen.findByRole('link', { name: 'Add listing' }));
+    expect(await screen.findByRole('heading', { name: 'Add a listing' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add listing' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Name is required.');
+
+    await user.type(screen.getByLabelText('Name (required)'), 'Surrey Community Pantry');
+    await user.selectOptions(screen.getByLabelText('Category (required)'), 'Food');
+    await user.click(screen.getByRole('button', { name: 'Add listing' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('City is required.');
+
+    await user.type(screen.getByLabelText('City (required)'), 'Surrey');
+    await user.type(screen.getByLabelText('Phone'), '604-555-0100');
+    await user.click(screen.getByRole('button', { name: 'Add listing' }));
+
+    expect(await screen.findByText(/was added as Pending/)).toBeInTheDocument();
+    expect(created).toEqual([
+      {
+        service_name: 'Surrey Community Pantry',
+        service_type: 'Food',
+        city: 'Surrey',
+        contact_phone: '604-555-0100',
+      },
+    ]);
+  });
+
+  it('does not offer adding listings to moderators', async () => {
+    signedIn = true;
+    role = 'moderator';
+    renderAt('/admin');
+    expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add listing' })).not.toBeInTheDocument();
   });
 });
